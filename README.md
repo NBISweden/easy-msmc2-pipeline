@@ -159,6 +159,33 @@ Carried over from easy-msmc2:
 The test data are far too short (100 kb) for meaningful MSMC2 estimates; the `test` profile
 uses a coarse time pattern (`-p 4*4`) just to check that every step runs.
 
+## Reusable module: `nbisweden/msmc2`
+
+`modules/nbisweden/msmc2` is the MSMC2 step as a [Nextflow Registry](https://registry.nextflow.io)
+module (typed record in and out, Nextflow ≥ 26.10), so other pipelines, such as
+[BioVAT](https://github.com/NBISweden/biovat), can use it. It has a `meta.yml`, a README and
+nf-test tests (`nf-test test modules/nbisweden/msmc2/tests/main.nf.test`).
+
+Once published, another pipeline includes it with:
+
+```bash
+nextflow module install nbisweden/msmc2
+```
+```nextflow
+include { MSMC2 } from 'nbisweden/msmc2'
+```
+
+To publish a new version (needs the `nbisweden` namespace claimed in the registry and an access token):
+
+```bash
+nextflow module spec ./modules/nbisweden/msmc2       # update meta.yml after changing main.nf
+nextflow module validate ./modules/nbisweden/msmc2
+NXF_REGISTRY_TOKEN=<token> nextflow module publish ./modules/nbisweden/msmc2
+```
+
+The pipeline itself still uses its own MSMC2 process (`modules/msmc2.nf`); it will switch to
+this module when the pipeline moves to Nextflow 26.10 and typed processes.
+
 ## Credits
 
 - Built on [easy-msmc2](https://github.com/NBISweden/easy-msmc2) (NBIS) and [MSMC2 Pretty Plot](https://github.com/aersoares81/MSMC2-Pretty-Plot).

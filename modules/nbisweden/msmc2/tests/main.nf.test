@@ -1,0 +1,130 @@
+nextflow_process {
+
+    name "Test Process MSMC2"
+    script "../main.nf"
+    process "MSMC2"
+    tag "modules_local"
+    tag "msmc2"
+
+    // Five PUN-R individuals (haplotypes 0-1 to 8-9) on LG4_1 and LG4_2, see tests/data/README.md
+    // The data are tiny, so the tests use few iterations and four free time segments (-p 4*4 = 16 intervals)
+
+    test("population - five individuals, two contigs") {
+
+        when {
+            process {
+                """
+                input[0] = channel.of(record(
+                    id: 'PUN-R',
+                    meta: null,
+                    multihetsep: [
+                        file("${moduleDir}/tests/data/PUN-R.LG4_1.multihetsep.txt", checkIfExists: true),
+                        file("${moduleDir}/tests/data/PUN-R.LG4_2.multihetsep.txt", checkIfExists: true)
+                    ],
+                    haplotype_pairs: '0-1,2-3,4-5,6-7,8-9',
+                    msmc2_args: '-i 5 -p 4*4',
+                    output_prefix: null
+                ))
+                """
+            }
+        }
+
+        then {
+            def out = process.out[0][0]
+            def final_txt = path(out.final_txt).readLines()
+            def log = path(out.log).text
+            assertAll(
+                { assert process.success },
+                { assert out.id == 'PUN-R' },
+                { assert file(out.final_txt).name == 'PUN-R.final.txt' },
+                { assert final_txt[0].tokenize('\t') == ['time_index', 'left_time_boundary', 'right_time_boundary', 'lambda'] },
+                { assert final_txt.size() == 17 },        // header + 16 time intervals
+                { assert final_txt[16].tokenize('\t')[2] == 'inf' },
+                { assert path(out.loop).readLines().size() == 5 }, // one line per EM iteration
+                // both contigs were read, with all five pairs
+                { assert log.contains('PUN-R.LG4_1.multihetsep.txt') && log.contains('PUN-R.LG4_2.multihetsep.txt') },
+                { assert log.contains('[0, 1], [2, 3], [4, 5], [6, 7], [8, 9]') }
+            )
+        }
+    }
+
+    test("one individual - output_prefix") {
+
+        when {
+            process {
+                """
+                input[0] = channel.of(record(
+                    id: 'PUN-R',
+                    meta: record(population: 'PUN-R'),
+                    multihetsep: [ file("${moduleDir}/tests/data/PUN-R.LG4_1.multihetsep.txt", checkIfExists: true) ],
+                    haplotype_pairs: '0-1',
+                    msmc2_args: '-i 3 -p 4*4',
+                    output_prefix: 'PUN-R_PUN-R-ELF'
+                ))
+                """
+            }
+        }
+
+        then {
+            def out = process.out[0][0]
+            assertAll(
+                { assert process.success },
+                { assert out.meta.population == 'PUN-R' },
+                { assert file(out.final_txt).name == 'PUN-R_PUN-R-ELF.final.txt' },
+                { assert file(out.loop).name == 'PUN-R_PUN-R-ELF.loop.txt' },
+                { assert path(out.final_txt).readLines().size() == 17 }
+            )
+        }
+    }
+
+    test("haplotype index beyond the input - fails") {
+
+        when {
+            process {
+                """
+                // the files have 10 haplotypes (0-9)
+                input[0] = channel.of(record(
+                    id: 'PUN-R',
+                    meta: null,
+                    multihetsep: [ file("${moduleDir}/tests/data/PUN-R.LG4_1.multihetsep.txt", checkIfExists: true) ],
+                    haplotype_pairs: '10-11',
+                    msmc2_args: '-i 1 -p 4*4',
+                    output_prefix: null
+                ))
+                """
+            }
+        }
+
+        then {
+            assert process.failed
+        }
+    }
+
+    test("stub") {
+
+        options "-stub"
+
+        when {
+            process {
+                """
+                input[0] = channel.of(record(
+                    id: 'PUN-R',
+                    meta: null,
+                    multihetsep: [ file("${moduleDir}/tests/data/PUN-R.LG4_1.multihetsep.txt", checkIfExists: true) ],
+                    haplotype_pairs: '0-1',
+                    msmc2_args: null,
+                    output_prefix: null
+                ))
+                """
+            }
+        }
+
+        then {
+            def out = process.out[0][0]
+            assertAll(
+                { assert process.success },
+                { assert [out.final_txt, out.loop, out.log].collect { f -> file(f).name } == ['PUN-R.final.txt', 'PUN-R.loop.txt', 'PUN-R.log'] }
+            )
+        }
+    }
+}

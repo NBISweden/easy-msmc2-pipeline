@@ -1,0 +1,77 @@
+# Generated with `nextflow module spec`, then descriptions filled in by hand.
+$schema: https://raw.githubusercontent.com/nextflow-io/schemas/refs/heads/main/module/v1/schema.json
+name: nbisweden/msmc2
+version: 1.0.0
+kind: Process
+description: Infer population size history and coalescence rates with MSMC2 from multihetsep files
+keywords:
+  - msmc2
+  - demography
+  - effective population size
+  - coalescence
+  - population genomics
+license: MIT
+authors:
+  - "@aersoares81"
+maintainers:
+  - "@aersoares81"
+requires:
+  nextflow: ">=26.10.0"
+tools:
+  - msmc2:
+      description: Multiple Sequentially Markovian Coalescent 2, inference of population size and separation history from several genomes
+      homepage: https://github.com/stschiff/msmc2
+      documentation: https://github.com/stschiff/msmc2/blob/master/README.md
+      tool_dev_url: https://github.com/stschiff/msmc2
+      doi: 10.1007/978-1-0716-0199-0_7
+      licence:
+        - GPL-3.0-only
+input:
+  - - name: id
+      type: string
+      description: Name of the run, used as the default output prefix
+    - name: meta
+      type: record
+      description: Optional information about the run (e.g. population). Passed through unchanged; the process does not read it
+    - name: multihetsep
+      type: file
+      description: MSMC2 input files, one per chromosome or scaffold, as written by msmc-tools generate_multihetsep.py
+      pattern: "*.multihetsep.txt"
+    - name: haplotype_pairs
+      type: string
+      description: Haplotype pairs to analyse (msmc2 -I), e.g. '0-1,2-3' for the pairs within two individuals. Null uses the msmc2 default (all pairs), which needs phased data
+    - name: msmc2_args
+      type: string
+      description: Other msmc2 options, e.g. '-p 1*2+25*1+1*2+1*3 -i 20'. Threads (-t) are set from task.cpus
+    - name: output_prefix
+      type: string
+      description: Prefix of the output files. Default is id
+output:
+  - - name: id
+      type: string
+      description: Name of the run, as given
+    - name: meta
+      type: record
+      description: Information about the run, as given
+    - name: final_txt
+      type: file
+      description: MSMC2 result (time_index, left_time_boundary, right_time_boundary, lambda), in scaled units
+      pattern: "*.final.txt"
+    - name: loop
+      type: file
+      description: Parameter estimates after each EM iteration
+      pattern: "*.loop.txt"
+    - name: log
+      type: file
+      description: MSMC2 log
+      pattern: "*.log"
+topics:
+  - - name: process
+      type: string
+      description: Name of the process
+    - name: tool
+      type: string
+      description: Name of the tool (msmc2)
+    - name: version
+      type: string
+      description: Version of the tool

@@ -2,3 +2,5 @@ work/
 results/
 .nextflow*
 .pixi/
+.nf-test/
+.nf-test.log
