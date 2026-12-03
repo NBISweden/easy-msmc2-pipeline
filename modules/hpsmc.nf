@@ -43,7 +43,9 @@ process HPSMC_SETUP {
     tuple val(meta), path(final_txt)
 
     output:
-    tuple val(meta), path("${meta.name}.sims.tsv"), path("${meta.name}.ne.txt"), emit: setup
+    // No sims/ne files when the pair shows no divergence signal (then *.no_signal.txt)
+    tuple val(meta), path("${meta.name}.sims.tsv"), path("${meta.name}.ne.txt"), emit: setup, optional: true
+    tuple val(meta), path("${meta.name}.no_signal.txt"),                         emit: no_signal, optional: true
     path "${meta.name}.setup.log",                                               emit: log
 
     script:

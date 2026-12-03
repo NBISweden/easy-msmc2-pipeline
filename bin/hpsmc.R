@@ -88,9 +88,17 @@ if (mode == "setup") {
   given <- function(k) !is.null(opt[[k]]) && nzchar(opt[[k]])
   t_lo <- crossing(data, LO * ne)
   t_hi <- crossing(data, HI * ne)
-  if (is.na(t_lo) && !(given("tmin") && given("tmax"))) stop(sprintf(paste0(
-    "the pseudo-diploid curve never rises above %.1fx the ancestral Ne (%.0f): no clear divergence signal. ",
-    "Check the input, or set --hpsmc_ne, --hpsmc_tmin and --hpsmc_tmax."), LO, ne), call. = FALSE)
+  if (is.na(t_lo) && !(given("tmin") && given("tmax"))) {
+    # A valid result (e.g. two samples of one population): report it and stop here,
+    # without simulations. The pipeline goes on with the other pairs.
+    msg <- sprintf(paste0(
+      "No clear divergence signal: the pseudo-diploid curve never rises above %.1fx the ancestral Ne (%.0f).\n",
+      "Expected for two samples of the same population, or a split too recent to detect.\n",
+      "To simulate anyway, set --hpsmc_ne, --hpsmc_tmin and --hpsmc_tmax."), LO, ne)
+    writeLines(msg, paste0(opt$out, ".no_signal.txt"))
+    cat(msg, "\n")
+    quit(status = 0)
+  }
   if (is.na(t_hi)) t_hi <- core(data)$t0[1]
   tmin <- if (given("tmin")) as.numeric(opt$tmin) / gen else 0.2 * t_hi
   tmax <- if (given("tmax")) as.numeric(opt$tmax) / gen else 2 * t_lo

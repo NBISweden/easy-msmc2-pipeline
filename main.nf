@@ -342,6 +342,9 @@ workflow {
             }
         HPSMC_MSMC2(hybrid_runs)
         HPSMC_SETUP(HPSMC_MSMC2.out.final_txt)
+        HPSMC_SETUP.out.no_signal.subscribe { meta, f ->
+            log.warn "hPSMC ${meta.name}: no clear divergence signal (see ${params.outdir}/hpsmc/${meta.name}/${f.name}); no simulations for this pair"
+        }
 
         sims = HPSMC_SETUP.out.setup.flatMap { meta, tsv, ne ->
             tsv.splitCsv(header: true, sep: '\t').collect { r ->
