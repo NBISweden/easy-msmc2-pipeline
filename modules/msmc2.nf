@@ -1,5 +1,6 @@
 // MSMC2 on all scaffolds of a population (all within-individual pairs) or of
-// one individual (its own pair, on the population's sites).
+// one individual (its own pair, on the population's sites). meta.extra_args
+// (optional) is added to --msmc2_args, e.g. for the hPSMC runs.
 process MSMC2 {
     tag "${meta.name}"
     label 'process_msmc2'
@@ -17,7 +18,7 @@ process MSMC2 {
     script:
     """
     MSMC2=\$(command -v msmc2 || command -v msmc2_Linux)
-    "\$MSMC2" -t ${task.cpus} -I ${meta.pairs} ${params.msmc2_args ?: ''} \\
+    "\$MSMC2" -t ${task.cpus} -I ${meta.pairs} ${params.msmc2_args ?: ''} ${meta.extra_args ?: ''} \\
         -o ${meta.name} ${inputs} > ${meta.name}.stdout 2>&1 \\
       || { grep -v "Step\$" ${meta.name}.stdout | tail -n 20 >&2; exit 1; }
     """
