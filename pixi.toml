@@ -16,6 +16,7 @@ htslib = ">=1.15"
 bedtools = "*"
 genmap = "*"
 msmc2 = ">=2.1"
+msprime = ">=1.3"       # hPSMC-style divergence simulations
 r-base = ">=4.1"
 r-ggplot2 = ">=3.4"
 r-scales = "*"

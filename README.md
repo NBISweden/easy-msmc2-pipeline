@@ -83,6 +83,10 @@ ind03,popB,illumina,/data/ind03_R1.fastq.gz,/data/ind03_R2.fastq.gz
 - `population`: optional. If empty, the sample is its own population, which is the
   single-individual run of easy-msmc2.
 - Concatenate Illumina lanes beforehand.
+- **BAM input**: `reads1` can instead be one BAM file (`reads2` empty). A coordinate-sorted BAM
+  that is already mapped to `--fasta` (same scaffold names and lengths) is used as it is; any
+  other BAM (e.g. mapped to the sample's own assembly) is turned back into reads
+  (`samtools collate | fastq`, primary alignments) and re-mapped to `--fasta`.
 
 ## Options
 
@@ -102,6 +106,15 @@ ind03,popB,illumina,/data/ind03_R1.fastq.gz,/data/ind03_R2.fastq.gz
 | `--plot_title` | | plot title |
 | `--plot_args` | | extra `plot_msmc2.R` options, e.g. `"--trim-recent auto --log-y"` |
 | `--skip_plot` | `false` | no plots (then `--mu`/`--gen` are not needed) |
+| `--hpsmc` | | sample pair(s) for the divergence time, `"A,B"`; several separated by `;` |
+| `--hpsmc_ne` | estimated | ancestral Ne for the simulations |
+| `--hpsmc_tmin`, `--hpsmc_tmax` | from the data | youngest / oldest divergence time to simulate (years) |
+| `--hpsmc_nsims` | `12` | number of simulated divergence times |
+| `--hpsmc_sim_chroms`, `--hpsmc_sim_length` | `20`, `10000000` | size of each simulation |
+| `--hpsmc_rec` | `--mu` | recombination rate per site per generation, for the simulations |
+| `--hpsmc_fixed_rec` | `true` | hPSMC MSMC2 runs with `--fixedRecombination -r <rec/mu>` (data and simulations alike) |
+| `--hpsmc_seed` | `42` | seed for the haploidization and the simulations |
+| `--hpsmc_sim_container` | | container with msprime (default: `python:3.12-slim` + `pip install msprime` at run time) |
 | `--save_bam` | `true` | publish the BAM files |
 | `--msmc2_cpus`, `--msmc2_time` | `16`, `4.d` | resources for MSMC2 |
 | `--max_cpus`, `--max_memory`, `--max_time` | `36`, `128.GB`, `7.d` | caps for any single job (set to your node size) |
@@ -110,6 +123,60 @@ ind03,popB,illumina,/data/ind03_R1.fastq.gz,/data/ind03_R2.fastq.gz
 
 `nextflow run main.nf --help` prints a short version. Resources per step are in `conf/base.config`;
 override them in your own config with `-c my.config`.
+
+### Divergence time between two samples (hPSMC)
+
+`--hpsmc "A,B"` estimates when the populations of samples A and B split, with the method of
+[hPSMC](https://github.com/jacahill/hPSMC) (Cahill et al. 2016) run in MSMC2:
+
+1. **Pseudo-diploid.** At every site callable in both samples (both bamCaller masks, plus the
+   mappability mask), one allele is drawn at random from each sample's genotype
+   (`bin/hpsmc_pseudodiploid.py`). The two haploid genomes become haplotypes 0 and 1 of one
+   multihetsep file. Both samples must be on the same reference: use BAM input (above) to
+   re-map a sample that was mapped to its own assembly.
+2. **MSMC2** on the pseudo-diploid (`-I 0-1`, same `--msmc2_args` as the main runs, plus
+   `--fixedRecombination -r <rec/mu>`: with only two haplotypes the recombination rate keeps
+   drifting and MSMC2's optimiser can fail, so it is fixed at the value the simulations use). Going back in
+   time, its Ne is infinite after the split (no coalescence between the species) and drops to
+   the ancestral Ne before it.
+3. **Ancestral Ne** is estimated from that curve (harmonic mean of the segments within 1.5x of the
+   lowest Ne), unless `--hpsmc_ne` is given.
+4. **Simulations** (msprime, `bin/hpsmc_simulate.py`): one haploid genome from each of two
+   populations that split T generations ago from a constant ancestral population of that Ne, no
+   gene flow afterwards, for `--hpsmc_nsims` log-spaced T between `--hpsmc_tmin` and `--hpsmc_tmax`
+   (default: from where the data curve crosses 10x and 1.5x the ancestral Ne). Each goes through
+   the same MSMC2 settings.
+5. **Compare** (`bin/hpsmc.R`), as in hPSMC: a simulation is *consistent* if its curve crosses the
+   data curve where Ne is 1.5–10x the ancestral Ne, otherwise *too young* or *too old*. The
+   divergence time lies between the oldest too-young and the youngest too-old simulation. The
+   ancestral Ne re-estimated from the simulations is reported as a check (hPSMC step 5A).
+
+Narrow the interval by re-running with `-resume --hpsmc_tmin <lower> --hpsmc_tmax <upper>`, as
+the estimate file suggests; only the new simulations are run.
+
+```bash
+# Two species, each BAM mapped to its own assembly; E. oleracea is the reference
+cat > euterpe.csv <<'CSV'
+sample,population,read_type,reads1,reads2
+E_oleracea,,illumina,/data/euterpe_oleracea.bam,
+E_precatoria,,hifi,/data/euterpe_precatoria.bam,
+CSV
+nextflow run main.nf -profile singularity,slurm --slurm_account my_project \
+    --input euterpe.csv --fasta euterpe_oleracea_genome.fasta \
+    --mu 2.61e-9 --gen 8 --hpsmc "E_oleracea,E_precatoria" --outdir results -resume
+```
+
+Check on simulated data (two diploid genomes, 10 x 10 Mb, split 500,000 years ago, ancestral
+Ne 50,000, mu 2.61e-9, 8-year generations, 15% of sites masked): interval 280,000–650,000
+years, point estimate 432,000 years, ancestral Ne estimated 61,564 and re-estimated from the
+simulations 59,964.
+
+Notes: the pseudo-diploid needs no phasing, which is why hPSMC uses it rather than the MSMC2
+cross-coalescence rate (that needs phased haplotypes). Reads of the non-reference species map
+with more mismatches (reference bias), which lowers the number of differences slightly. The
+simulations assume a constant ancestral size and a clean split; gene flow after the split makes
+the estimate too recent. `--hpsmc_rec` (recombination rate, default = `--mu`) sets the
+recombination rate of the simulations and the fixed r/mu ratio of all hPSMC MSMC2 runs.
 
 ### Mappability mask
 
@@ -137,6 +204,15 @@ results/
 │   ├── msmc2_plot_<tag>.{pdf,png}     populations + faded individuals
 │   ├── msmc2_plot_mask_comparison.*   with --mappability_mask both
 │   └── msmc2_scaled_<tag>.tsv         years and Ne for every step
+├── hpsmc/                             with --hpsmc
+│   ├── <A>_x_<B>_<tag>.pseudodiploid_stats.tsv   callable sites and differences per scaffold
+│   └── hpsmc_<A>_x_<B>_<tag>/
+│       ├── *.estimate.txt             divergence time interval and point estimate
+│       ├── *.pdf / *.png              data vs simulated curves
+│       ├── *.simulations.tsv          each simulated time: consistent, too young or too old
+│       ├── *.final.txt, *.sims.tsv, *.ne.txt, *.setup.log
+│       ├── multihetsep/               pseudo-diploid MSMC2 input
+│       └── simulations/               MSMC2 results of the simulations
 └── pipeline_info/                     Nextflow report, timeline, trace
 ```
 
@@ -200,6 +276,8 @@ this module when the pipeline moves to Nextflow 26.10 and typed processes.
 
 ## References
 
+- Cahill JA, Soares AER, Green RE, Shapiro B (2016). Inferring species divergence times using pairwise sequential Markovian coalescent modelling and low-coverage genomic data. *Phil Trans R Soc B* 371:20150138.
+- Baumdicker F et al. (2022). Efficient ancestry and mutation simulation with msprime 1.0. *Genetics* 220:iyab229.
 - Schiffels S, Wang K (2020). MSMC and MSMC2: the Multiple Sequentially Markovian Coalescent. *Methods Mol Biol* 2090:147–166.
 - Li H (2018). Minimap2: pairwise alignment for nucleotide sequences. *Bioinformatics* 34:3094–3100.
 - Danecek P et al. (2021). Twelve years of SAMtools and BCFtools. *GigaScience* 10:giab008.
