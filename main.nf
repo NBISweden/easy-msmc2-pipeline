@@ -70,7 +70,8 @@ def readSamplesheet(path) {
 
 // --hpsmc "A,B" or "A,B;C,D": pairs of samples for the hPSMC divergence analysis
 def readHpsmcPairs(spec, ids) {
-    if (!spec) return []
+    if (!spec || spec.toString() == 'false') return []
+    if (spec.toString() == 'true') error "--hpsmc needs one or more sample pairs, e.g. --hpsmc 'A,B' or 'A,B;C,D' (or --hpsmc false)"
     spec.toString().tokenize(';')*.trim().findAll { it }.collect { p ->
         def x = p.tokenize(',')*.trim()
         if (x.size() != 2 || x[0] == x[1]) error "--hpsmc: '${p}' should be two different sample names separated by a comma"
