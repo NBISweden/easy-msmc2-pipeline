@@ -76,6 +76,10 @@ ind03,popB,illumina,/data/ind03_R1.fastq.gz,/data/ind03_R2.fastq.gz
 ```
 
 - `read_type`: `illumina` (paired: `reads1` + `reads2`) or `hifi` (`reads1`; several files separated by `;`).
+- Interleaved Illumina reads (both mates in one file, one after the other with the same name, as
+  from `fasterq-dump --split-spot`): put the file in `reads1` and leave `reads2` empty. minimap2
+  pairs adjacent reads with the same name. Reads joined into one long read
+  (`fasterq-dump --concatenate-reads`) must be split first.
 - `population`: optional. If empty, the sample is its own population, which is the
   single-individual run of easy-msmc2.
 - Concatenate Illumina lanes beforehand.

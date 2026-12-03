@@ -23,7 +23,8 @@ include { PLOT              } from './modules/plot'
 
 // ---- Samplesheet ---------------------------------------------------------------
 // CSV columns: sample,population,read_type,reads1,reads2
-//   read_type: illumina (reads1 + reads2) or hifi (reads1; several files separated by ';')
+//   read_type: illumina (reads1 + reads2, or one interleaved file in reads1) or
+//              hifi (reads1; several files separated by ';')
 //   population: optional, defaults to the sample name (single-individual run)
 def readSamplesheet(path) {
     def sheet = file(path, checkIfExists: true)
@@ -47,8 +48,9 @@ def readSamplesheet(path) {
         def reads = row.reads1.tokenize(';')*.trim().collect { file(it, checkIfExists: true) }
         def r2 = row.reads2 && row.reads2 != '-' ? row.reads2.trim() : null
         if (type == 'illumina') {
-            if (reads.size() != 1 || !r2) error "Samplesheet line ${line}: Illumina sample '${id}' needs one file in reads1 and one in reads2"
-            reads << file(r2, checkIfExists: true)
+            if (reads.size() != 1) error "Samplesheet line ${line}: Illumina sample '${id}' needs one file in reads1 (plus reads2, unless reads1 is interleaved)"
+            // reads2 empty: reads1 is interleaved (mates adjacent, same name); minimap2 pairs them itself
+            if (r2) reads << file(r2, checkIfExists: true)
         } else if (r2) {
             error "Samplesheet line ${line}: HiFi sample '${id}' should have reads2 empty or '-' (list several files in reads1, separated by ';')"
         }
