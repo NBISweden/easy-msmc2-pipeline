@@ -6,20 +6,28 @@
 #
 #   Rscript plot_msmc2.R --mu 1.5e-8 --gen 1 popA.final.txt popB.final.txt
 #   Rscript plot_msmc2.R --mu 1.5e-8 --gen 1 results/msmc2_output/
+#   Rscript plot_msmc2.R --mu-per-year 2.61e-9 --gen 8 palm.final.txt
 #
 # Run with --help for all options.
 # =============================================================================
 
 usage <- "
-Usage: Rscript plot_msmc2.R --mu RATE --gen YEARS [options] INPUT [INPUT ...]
+Usage: Rscript plot_msmc2.R (--mu RATE | --mu-per-year RATE) --gen YEARS [options] INPUT [INPUT ...]
 
 INPUT is an MSMC2 *.final.txt file or a folder. For a folder, every
 *.final.txt in it is plotted, and its per_individual/ subfolder (if any)
 is used for --individuals.
 
 Required:
-  --mu RATE          mutation rate per site PER GENERATION (e.g. 1.5e-8)
-  --gen YEARS        generation time in years (e.g. 1)
+  --mu RATE          mutation rate per site PER GENERATION (e.g. 1.25e-8 for humans)
+    or
+  --mu-per-year RATE mutation rate per site PER YEAR (e.g. 2.61e-9 for palms); it is
+                     multiplied by --gen to get the rate per generation
+  --gen YEARS        generation time in years (e.g. 30)
+
+  Times: years = MSMC2 time / mu * gen. Ne = (1 / lambda) / (2 * mu), with mu per
+  generation. A per-year rate given to --mu would make both times and Ne too large
+  by a factor of --gen.
 
 Options:
   -o, --output FILE  output file; .pdf, .png or .svg (default: MSMC2_plot.pdf).
@@ -66,7 +74,7 @@ parse_args <- function(args) {
   opt <- list(output = "MSMC2_plot.pdf", width = 8, height = 5,
               trim_oldest = "auto", trim_recent = "0", inputs = character(0),
               individuals = FALSE, log_y = FALSE)
-  value_opts <- c("--mu", "--gen", "-o", "--output", "--title", "--subtitle", "--labels", "--ymax",
+  value_opts <- c("--mu", "--mu-per-year", "--gen", "-o", "--output", "--title", "--subtitle", "--labels", "--ymax",
                   "--xmin", "--xmax", "--trim-oldest", "--trim-recent", "--width", "--height", "--table", "--individuals-dir")
   i <- 1
   while (i <= length(args)) {
@@ -90,7 +98,10 @@ parse_args <- function(args) {
 opt <- parse_args(commandArgs(trailingOnly = TRUE))
 if (length(commandArgs(trailingOnly = TRUE)) == 0) { cat(usage); quit(status = 0) }
 if (!is.null(opt$individuals_dir)) opt$individuals <- TRUE
-if (is.null(opt$mu) || is.null(opt$gen)) stop("--mu and --gen are required\n", usage, call. = FALSE)
+if (is.null(opt$gen)) stop("--gen is required\n", usage, call. = FALSE)
+if (is.null(opt[["mu"]]) == is.null(opt[["mu_per_year"]])) {
+  stop("give the mutation rate once: --mu (per generation) or --mu-per-year (per year)\n", usage, call. = FALSE)
+}
 if (length(opt$inputs) == 0) stop("no input files given\n", usage, call. = FALSE)
 
 num <- function(x, name) {
@@ -98,8 +109,16 @@ num <- function(x, name) {
   if (is.na(v)) stop(sprintf("%s must be a number (got '%s')", name, x), call. = FALSE)
   v
 }
-mu  <- num(opt$mu, "--mu")
 gen <- num(opt$gen, "--gen")
+if (gen <= 0) stop("--gen must be greater than 0", call. = FALSE)
+if (!is.null(opt[["mu_per_year"]])) {
+  mu_year <- num(opt[["mu_per_year"]], "--mu-per-year")
+  mu <- mu_year * gen
+  message(sprintf("Mutation rate: %g per year x %g years per generation = %g per site per generation",
+                  mu_year, gen, mu))
+} else {
+  mu <- num(opt[["mu"]], "--mu")
+}
 if (mu > 1e-6 || mu < 1e-11) {
   warning(sprintf("--mu %g looks unusual; it should be per site per generation", mu), call. = FALSE)
 }

@@ -94,7 +94,7 @@ ind03,popB,illumina,/data/ind03_R1.fastq.gz,/data/ind03_R2.fastq.gz
 |---|---|---|
 | `--input` | | samplesheet (required) |
 | `--fasta` | | reference FASTA, plain or bgzipped (required) |
-| `--mu` | | mutation rate per site **per generation** (for plots) |
+| `--mu` | | mutation rate per site **per generation** (for plots). For a rate per year, multiply it by the generation time (e.g. palms: 2.61e-9 per year × 8 years = 2.088e-8); `bin/plot_msmc2.R --mu-per-year` does this when you replot by hand |
 | `--gen` | | generation time in years (for plots) |
 | `--outdir` | `results` | results folder |
 | `--min_scaf_len` | `10000000` | analyse scaffolds longer than this (bp) |

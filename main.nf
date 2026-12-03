@@ -91,7 +91,7 @@ def helpMessage() {
     Required:
       --input FILE             samplesheet (CSV: sample,population,read_type,reads1,reads2)
       --fasta FILE             reference genome (FASTA, plain or bgzipped)
-      --mu RATE                mutation rate per site PER GENERATION (for plots)
+      --mu RATE                mutation rate per site PER GENERATION (for plots; per-year rate x generation time)
       --gen YEARS              generation time in years (for plots)
 
     Main options (defaults in nextflow.config):
