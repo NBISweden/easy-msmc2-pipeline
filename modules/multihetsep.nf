@@ -5,7 +5,10 @@
 process MULTIHETSEP {
     tag "${pop}_${run_tag}:${scaffold}"
     label 'process_single'
-    container 'python:3.12-slim'
+    // Python 3.12 + pip (Seqera community image used by nf-core; has ps, needed by Nextflow)
+    container "${ workflow.containerEngine in ['singularity', 'apptainer']
+        ? 'https://community-cr-prod.seqera.io/docker/registry/v2/blobs/sha256/99/993d88cc40cbb0e8a42a8d173f7efdae2feb0924077d41c974c11459d49b6e5b/data'
+        : 'community.wave.seqera.io/library/python_pip_gemmi-program:6276064ce54c78fb' }"
 
     input:
     tuple val(pop), val(run_tag), val(scaffold), path(vcfs, stageAs: 'vcf/*'), path(masks, stageAs: 'mask/*'), path(map_mask, stageAs: 'map/*')

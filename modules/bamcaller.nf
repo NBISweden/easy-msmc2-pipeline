@@ -3,7 +3,10 @@
 process BAMCALLER {
     tag "${meta.id}:${scaffold}"
     label 'process_single'
-    container 'python:3.12-slim'
+    // Python 3.12 + pip (Seqera community image used by nf-core; has ps, needed by Nextflow)
+    container "${ workflow.containerEngine in ['singularity', 'apptainer']
+        ? 'https://community-cr-prod.seqera.io/docker/registry/v2/blobs/sha256/99/993d88cc40cbb0e8a42a8d173f7efdae2feb0924077d41c974c11459d49b6e5b/data'
+        : 'community.wave.seqera.io/library/python_pip_gemmi-program:6276064ce54c78fb' }"
 
     input:
     tuple val(meta), val(scaffold), val(mean_cov), path(raw_vcf)

@@ -7,7 +7,10 @@
 process HPSMC_PSEUDODIPLOID {
     tag "${pair.name}_${run_tag}:${scaffold}"
     label 'process_single'
-    container 'python:3.12-slim'
+    // Python 3.12 + pip (Seqera community image used by nf-core; has ps, needed by Nextflow)
+    container "${ workflow.containerEngine in ['singularity', 'apptainer']
+        ? 'https://community-cr-prod.seqera.io/docker/registry/v2/blobs/sha256/99/993d88cc40cbb0e8a42a8d173f7efdae2feb0924077d41c974c11459d49b6e5b/data'
+        : 'community.wave.seqera.io/library/python_pip_gemmi-program:6276064ce54c78fb' }"
 
     input:
     tuple val(pair), val(run_tag), val(scaffold), path(vcf_a, stageAs: 'a/*'), path(mask_a, stageAs: 'a/*'), path(vcf_b, stageAs: 'b/*'), path(mask_b, stageAs: 'b/*'), path(map_mask, stageAs: 'map/*')
@@ -31,7 +34,10 @@ process HPSMC_PSEUDODIPLOID {
 process HPSMC_SETUP {
     tag "${meta.name}"
     label 'process_single'
-    container 'rocker/tidyverse:4.4.2'
+    // R + ggplot2 + scales (Seqera community image used by nf-core; has ps, needed by Nextflow)
+    container "${ workflow.containerEngine in ['singularity', 'apptainer']
+        ? 'https://community-cr-prod.seqera.io/docker/registry/v2/blobs/sha256/e4/e4b0e10a72db4ad519c128c4e3cef6e10bc1a83440af31f105ab389a5532589a/data'
+        : 'community.wave.seqera.io/library/r-ggplot2_r-gprofiler2:fab855ea9f680400' }"
 
     input:
     tuple val(meta), path(final_txt)
@@ -56,7 +62,10 @@ process HPSMC_SETUP {
 process HPSMC_SIMULATE {
     tag "${meta.name}"
     label 'process_single'
-    container "${ params.hpsmc_sim_container ?: 'python:3.12-slim' }"
+    // Python + pip; msprime is pip-installed unless --hpsmc_sim_container has it
+    container "${ params.hpsmc_sim_container ?: (workflow.containerEngine in ['singularity', 'apptainer']
+        ? 'https://community-cr-prod.seqera.io/docker/registry/v2/blobs/sha256/99/993d88cc40cbb0e8a42a8d173f7efdae2feb0924077d41c974c11459d49b6e5b/data'
+        : 'community.wave.seqera.io/library/python_pip_gemmi-program:6276064ce54c78fb') }"
 
     input:
     val meta
@@ -82,7 +91,10 @@ process HPSMC_SIMULATE {
 process HPSMC_COMPARE {
     tag "${meta.name}"
     label 'process_single'
-    container 'rocker/tidyverse:4.4.2'
+    // R + ggplot2 + scales (Seqera community image used by nf-core; has ps, needed by Nextflow)
+    container "${ workflow.containerEngine in ['singularity', 'apptainer']
+        ? 'https://community-cr-prod.seqera.io/docker/registry/v2/blobs/sha256/e4/e4b0e10a72db4ad519c128c4e3cef6e10bc1a83440af31f105ab389a5532589a/data'
+        : 'community.wave.seqera.io/library/r-ggplot2_r-gprofiler2:fab855ea9f680400' }"
 
     input:
     tuple val(meta), path(data_final), path(sims_tsv), path(ne_txt), path(sim_finals, stageAs: 'sims/*')

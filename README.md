@@ -114,7 +114,7 @@ ind03,popB,illumina,/data/ind03_R1.fastq.gz,/data/ind03_R2.fastq.gz
 | `--hpsmc_rec` | `--mu` | recombination rate per site per generation, for the simulations |
 | `--hpsmc_fixed_rec` | `true` | hPSMC MSMC2 runs with `--fixedRecombination -r <rec/mu>` (data and simulations alike) |
 | `--hpsmc_seed` | `42` | seed for the haploidization and the simulations |
-| `--hpsmc_sim_container` | | container with msprime (default: `python:3.12-slim` + `pip install msprime` at run time) |
+| `--hpsmc_sim_container` | | container with msprime (default: a Python image + `pip install msprime` at run time, which needs internet on the compute nodes) |
 | `--save_bam` | `true` | publish the BAM files |
 | `--msmc2_cpus`, `--msmc2_time` | `16`, `4.d` | resources for MSMC2 |
 | `--max_cpus`, `--max_memory`, `--max_time` | `36`, `128.GB`, `7.d` | caps for any single job (set to your node size) |

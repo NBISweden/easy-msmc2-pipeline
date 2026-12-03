@@ -2,7 +2,10 @@
 process PLOT {
     tag "${name}"
     label 'process_single'
-    container 'rocker/tidyverse:4.4.2'
+    // R + ggplot2 + scales (Seqera community image used by nf-core; has ps, needed by Nextflow)
+    container "${ workflow.containerEngine in ['singularity', 'apptainer']
+        ? 'https://community-cr-prod.seqera.io/docker/registry/v2/blobs/sha256/e4/e4b0e10a72db4ad519c128c4e3cef6e10bc1a83440af31f105ab389a5532589a/data'
+        : 'community.wave.seqera.io/library/r-ggplot2_r-gprofiler2:fab855ea9f680400' }"
 
     input:
     tuple val(name), path(pops, stageAs: 'msmc2_output/*'), path(inds, stageAs: 'msmc2_output/per_individual/*')
